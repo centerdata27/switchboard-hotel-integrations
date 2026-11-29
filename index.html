@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switchboard live demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm operations room: exact, readable at a glance, no drama
+   IDEA: an old telephone switchboard: hotel systems plugged in on the left, patched through to the teams on the right
+   PICTURE: a live patch panel; each record travels its cable, rejects drop into the dead-letter tray
+   COLOUR and TYPE: white panel, ink, one cable colour per system, red only for rejects; Archivo + IBM Plex Mono
+   LAYOUT: finding as title, panel + live counters first screen, then log, incidents, before/after, dead letters */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f6f7f5,#0f1213);--panel:light-dark(#ffffff,#171b1d);--ink:light-dark(#15181a,#e8ebea);--mute:light-dark(#5d6468,#98a2a6);
+  --rule:light-dark(#dfe2df,#283034);--soft:light-dark(#eef0ed,#1d2326);
+  --pms:light-dark(#2563a8,#6aa8ec);--wo:light-dark(#b35a12,#f0a061);--inbox:light-dark(#6b4fb3,#ab97ec);--iot:light-dark(#0f7b74,#53c3b9);
+  --red:light-dark(#b42318,#ff8a7a);--redsoft:light-dark(#fdecea,#3a1916);--ok:light-dark(#1f6f43,#6fd39c);--warn:light-dark(#8a5a00,#eec06a);--warnsoft:light-dark(#fbf0d9,#33280f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(22px,3vw,44px) max(4vw,16px)}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px max(4vw,16px);border-bottom:1px solid var(--rule);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-stretch:115%;font-size:20px}
+.brand i{width:30px;height:30px;border-radius:8px;background:var(--ink);display:grid;place-items:center}
+.brand i:before{content:"";width:12px;height:12px;border-radius:50%;border:3px solid var(--panel)}
+.brand span{font-weight:400;font-stretch:100%;font-size:14px;color:var(--mute)}
+nav.links{display:flex;gap:6px;flex-wrap:wrap}
+nav.links a{font-size:14px;color:var(--ink);text-decoration:none;border:1px solid var(--rule);border-radius:999px;padding:8px 14px;min-height:40px;display:inline-flex;align-items:center}
+nav.links a:hover{border-color:var(--ink)}
+h1{font-weight:800;font-stretch:112%;font-size:clamp(32px,4.3vw,52px);line-height:1.04;margin:0 0 10px;text-wrap:balance;max-width:22ch}
+.lede{color:var(--mute);margin:0;max-width:66ch}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,280px);gap:18px;margin-top:22px}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.board{background:var(--panel);border:1px solid var(--rule);border-radius:18px;padding:14px}
+.fig{position:relative;width:100%;aspect-ratio:1000/430}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.figscroll{overflow-x:auto}@media(max-width:640px){.fig{min-width:600px}}
+@media(max-width:600px){.log div{grid-template-columns:auto minmax(0,1fr)}.log .st{display:none}}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+button{font:inherit}
+.run{min-height:44px;padding:0 20px;border-radius:12px;border:0;background:var(--ink);color:var(--panel);font-weight:700;cursor:pointer}
+.run:disabled{opacity:.55;cursor:wait}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:700}
+.speed{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px;margin-left:auto}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font-weight:800;font-stretch:112%;font-size:clamp(26px,3vw,34px);line-height:1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi.big{grid-column:1/-1;background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.kpi.big span{color:inherit;opacity:.75}
+.kpi.bad b{color:var(--red)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:18px;padding:18px}
+h2{font-weight:800;font-stretch:108%;font-size:24px;line-height:1.15;margin:0 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.log{height:360px;overflow-y:auto;font:13px/1.5 "IBM Plex Mono",monospace;background:var(--soft);border-radius:12px;padding:10px 12px}
+.log div{display:grid;grid-template-columns:86px 92px minmax(0,1fr);gap:8px;padding:3px 0;border-bottom:1px solid var(--rule);animation:in .25s ease-out}
+.log .st{color:var(--mute)}
+.tag{display:inline-block;font:500 12px "IBM Plex Mono",monospace;padding:1px 7px;border-radius:999px;white-space:nowrap;background:var(--soft);color:var(--ink);border:1px solid var(--rule)}
+.tag.ok{color:var(--ok)}.tag.bad{background:var(--redsoft);color:var(--red);border-color:transparent}.tag.warn{background:var(--warnsoft);color:var(--warn);border-color:transparent}
+.src{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--rule);white-space:nowrap}
+.src:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.incs{display:grid;gap:8px;max-height:420px;overflow-y:auto}
+.inc{text-align:left;width:100%;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:12px;padding:10px 12px;cursor:pointer;animation:in .3s ease-out}
+.inc:hover,.inc[aria-pressed=true]{border-color:var(--ink)}
+.inc .r1{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.inc .r1 .p{font-weight:800;color:var(--ink)}
+.inc .r1 .p.P1{color:var(--red)}
+.inc .t{margin:4px 0 6px;font-size:15px}
+.inc .r2{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.route{margin-left:auto;font-size:12px;font-weight:700}
+.empty{color:var(--mute);font-size:14px}
+.ba{display:grid;gap:12px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;border-top:1px solid var(--rule);padding-top:12px}
+@media(max-width:700px){.pair{grid-template-columns:minmax(0,1fr)}}
+pre{margin:0;background:var(--soft);border-radius:10px;padding:10px 12px;font:12.5px/1.5 "IBM Plex Mono",monospace;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.lbl{font-size:12px;color:var(--mute);margin:0 0 4px;font-weight:600}
+table.clean{width:100%;border-collapse:collapse;font-size:14px}
+table.clean td{padding:4px 6px;border-bottom:1px solid var(--rule);vertical-align:top}
+table.clean td:first-child{color:var(--mute);width:38%}
+.red{background:var(--warnsoft);color:var(--warn);border-radius:4px;padding:0 3px}
+.dl{border:1px dashed var(--red);border-radius:12px;padding:14px;background:var(--redsoft)}
+.dl .why{color:var(--red);font-weight:600;margin:0 0 8px}
+.fix{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px}
+.fix label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.fix select,.fix input{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--rule);border-radius:10px;padding:0 10px;background:var(--panel);color:var(--ink)}
+.fixed{color:var(--ok);font-weight:600;margin-top:10px}
+.how{border-top:1px solid var(--rule)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+@media(max-width:800px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps h3{margin:0 0 4px;font-size:16px}.steps p{margin:0;color:var(--mute);font-size:15px}
+footer{font-size:13px;color:var(--mute);border-top:1px solid var(--rule)}
+footer .wrap{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+footer a{color:inherit}
+:focus-visible{outline:2px solid var(--pms);outline-offset:2px}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i aria-hidden="true"></i>Switchboard<span>Hotel systems integration hub</span></div>
+  <nav class="links">
+    <a href="https://centerdata27.github.io/playbook-service-desk/">Playbook</a>
+    <a href="https://centerdata27.github.io/intell-guest-requests/">InTell</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="https://github.com/centerdata27/switchboard-hotel-integrations">GitHub</a>
+  </nav>
+</header>
+
+<section class="band"><div class="wrap">
+  <h1 id="title">17 records from 4 hotel systems became 8 tickets</h1>
+  <p class="lede">Hotels already run a PMS, a work-order tool, an IT inbox and smart in-room devices. They don't talk to each other, so one broken TV becomes three tickets. Switchboard plugs into all four, cleans and checks every record, merges duplicates across systems, and sends one ticket to the team that owns it.</p>
+  <p class="note">Press Run sync to watch a real trace from the Python pipeline play back. Sample data from a made-up hotel.</p>
+
+  <div class="stage">
+    <div class="board">
+      <div class="figscroll"><div class="fig" id="fig"><svg id="panel" viewBox="0 0 1000 430" role="img" aria-label="Patch panel: four hotel systems wired into Switchboard, which routes tickets to Playbook and InTell"></svg></div></div>
+      <div class="controls">
+        <button class="run" id="run">Run sync</button>
+        <div class="seg" role="group" aria-label="Scenario">
+          <button id="scNormal" aria-pressed="true">Normal night</button>
+          <button id="scDown" aria-pressed="false">PMS outage</button>
+        </div>
+        <label class="speed">Speed <input type="range" id="speed" min="1" max="4" value="2" aria-label="Playback speed"></label>
+      </div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+  <div class="card">
+    <h2>Live log</h2>
+    <p class="sub">Every step for every record, in order.</p>
+    <div class="log" id="log" aria-live="polite"></div>
+  </div>
+  <div class="card">
+    <h2>Tickets sent</h2>
+    <p class="sub">Highest priority first. Select one to see what each system actually sent.</p>
+    <div class="incs" id="incs"><div class="empty">Run a sync to fill this list.</div></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+  <div class="card">
+    <h2 id="baTitle">Before and after</h2>
+    <p class="sub">Raw records on the left, Switchboard's clean version on the right. Highlighted values were removed as guest personal data.</p>
+    <div class="ba" id="ba"><div class="empty">Select a ticket above.</div></div>
+  </div>
+  <div class="card">
+    <h2>Dead-letter queue</h2>
+    <p class="sub">Records too unclear to guess at wait here for a person. Nothing is dropped.</p>
+    <div id="dlq"><div class="empty">Empty until a sync runs.</div></div>
+  </div>
+</div></section>
+
+<section class="band how"><div class="wrap">
+  <div class="steps">
+    <div><h3>1. Collect</h3><p>Read-only connectors page through the PMS API (with retry on rate limits), read the CSV export and the IT inbox, and receive device webhooks.</p></div>
+    <div><h3>2. Verify and clean</h3><p>Webhooks need a valid signature. Rooms, times and priorities from every system map to one schema. Guest names, phones, emails and cards are removed.</p></div>
+    <div><h3>3. Merge</h3><p>Same room, same problem, within 45 minutes: one incident, highest priority wins.</p></div>
+    <div><h3>4. Deliver</h3><p>IT incidents become Playbook tickets. Everything else goes to that team's lane in InTell.</p></div>
+  </div>
+</div></section>
+
+<footer class="band" style="padding-block:20px"><div class="wrap">
+  <span>Switchboard by Kevin Delacruz · part of the Playbook, InTell and Switchboard set · sample data only</span>
+  <span><a href="how-it-works.html">How it works</a> · <a href="https://github.com/centerdata27/switchboard-hotel-integrations">Source on GitHub</a></span>
+</div></footer>
+
+<script>
+{
+const TRACES = {normal: {"summary":{"raw_records":17,"duplicates_dropped":1,"rejected_signatures":1,"dead_letters":1,"events":14,"incidents":8,"pii_redactions":4,"retries":1},"connector_status":{"pms":{"ok":true,"records":5},"workorders":{"ok":true,"records":5,"duplicates_dropped":1},"inbox":{"ok":true,"records":2},"iot":{"ok":true,"records":3,"rejected":1}},"events":[{"id":"EV-591E39E5","source":"pms","source_ref":"CMP-88121","occurred_at":"2026-11-29T02:04Z","room":"1412","location":"Room 1412","category":"tv","department":"it","priority":"P2","summary":"Guest says TV shows No signal, kids pressed buttons on remote","vip":true,"redactions":0},{"id":"EV-5860061C","source":"pms","source_ref":"CMP-88122","occurred_at":"2026-11-29T02:11Z","room":"907","location":"Room 907","category":"leak","department":"engineering","priority":"P1","summary":"Water dripping from bathroom ceiling, guest moved towels to floor","vip":false,"redactions":0},{"id":"EV-6D6A9056","source":"pms","source_ref":"CMP-88123","occurred_at":"2026-11-29T02:18Z","room":"1203","location":"Room 1203","category":"hvac","department":"engineering","priority":"P3","summary":"Room very warm, thermostat set to 68 but feels like 80","vip":false,"redactions":0},{"id":"EV-1B750794","source":"pms","source_ref":"CMP-88124","occurred_at":"2026-11-29T02:25Z","room":"702","location":"Room 702","category":"linens","department":"housekeeping","priority":"P3","summary":"Requests extra pillows and a second duvet","vip":false,"redactions":0},{"id":"EV-E6312371","source":"pms","source_ref":"CMP-88125","occurred_at":"2026-11-29T02:31Z","room":"1511","location":"Room 1511","category":"billing","department":"front_desk","priority":"P2","summary":"Folio shows minibar charge guest disputes","vip":true,"redactions":0},{"id":"EV-16BFA33E","source":"workorders","source_ref":"WO-5521","occurred_at":"2026-11-29T02:09Z","room":"907","location":"Room 907","category":"leak","department":"engineering","priority":"P1","summary":"Ceiling leak above bathroom vanity","vip":false,"redactions":0},{"id":"EV-F23F3A9D","source":"workorders","source_ref":"WO-5522","occurred_at":"2026-11-29T02:20Z","room":"1203","location":"Room 1203","category":"hvac","department":"engineering","priority":"P2","summary":"HVAC not cooling - guest complaint","vip":false,"redactions":0},{"id":"EV-004D4A20","source":"workorders","source_ref":"WO-5523","occurred_at":"2026-11-29T02:40Z","room":null,"location":"Lobby","category":"doors","department":"engineering","priority":"P4","summary":"Revolving door sticking","vip":false,"redactions":0},{"id":"EV-B6BB79DD","source":"workorders","source_ref":"WO-5525","occurred_at":"2026-11-29T02:47Z","room":"1604","location":"Room 1604","category":"electrical","department":"engineering","priority":"P3","summary":"Bathroom fan rattling","vip":false,"redactions":0},{"id":"EV-5316C99B","source":"inbox","source_ref":"gr-20261128-2106@halcyon-hotel.example","occurred_at":"2026-11-29T02:06Z","room":"1412","location":"Room 1412","category":"tv","department":"it","priority":"P2","summary":"URGENT - TV not working rm 1412 (VIP)","vip":true,"redactions":3},{"id":"EV-EE22FEA4","source":"inbox","source_ref":"fd-20261128-2138@halcyon-hotel.example","occurred_at":"2026-11-29T02:38Z","room":null,"location":"Lobby","category":"wifi","department":"it","priority":"P3","summary":"Wi-Fi down in lobby lounge","vip":false,"redactions":1},{"id":"EV-12F5F0B9","source":"iot","source_ref":"tv-1412","occurred_at":"2026-11-29T02:02Z","room":"1412","location":"Room 1412","category":"tv","department":"it","priority":"P3","summary":"TV controller reports the TV offline","vip":false,"redactions":0},{"id":"EV-27CEEBB4","source":"iot","source_ref":"tstat-1203","occurred_at":"2026-11-29T02:15Z","room":"1203","location":"Room 1203","category":"hvac","department":"engineering","priority":"P3","summary":"Thermostat reading well above setpoint","vip":false,"redactions":0},{"id":"EV-9B158E80","source":"iot","source_ref":"leak-0907","occurred_at":"2026-11-29T02:08Z","room":"907","location":"Room 907","category":"leak","department":"engineering","priority":"P1","summary":"Leak sensor triggered","vip":false,"redactions":0}],"incidents":[{"id":"INC-8D30F0","location":"Room 1412","room":"1412","category":"tv","department":"it","priority":"P2","summary":"Guest says TV shows No signal, kids pressed buttons on remote (confirmed by 3 systems)","first_seen":"2026-11-29T02:02Z","events":[{"id":"EV-12F5F0B9","source":"iot","source_ref":"tv-1412","occurred_at":"2026-11-29T02:02Z","room":"1412","location":"Room 1412","category":"tv","department":"it","priority":"P3","summary":"TV controller reports the TV offline","vip":false,"redactions":0},{"id":"EV-591E39E5","source":"pms","source_ref":"CMP-88121","occurred_at":"2026-11-29T02:04Z","room":"1412","location":"Room 1412","category":"tv","department":"it","priority":"P2","summary":"Guest says TV shows No signal, kids pressed buttons on remote","vip":true,"redactions":0},{"id":"EV-5316C99B","source":"inbox","source_ref":"gr-20261128-2106@halcyon-hotel.example","occurred_at":"2026-11-29T02:06Z","room":"1412","location":"Room 1412","category":"tv","department":"it","priority":"P2","summary":"URGENT - TV not working rm 1412 (VIP)","vip":true,"redactions":3}],"route":"playbook","delivery":{"route":"playbook","mode":"outbox","status":"queued"},"sources":["inbox","iot","pms"]},{"id":"INC-E84B42","location":"Room 907","room":"907","category":"leak","department":"engineering","priority":"P1","summary":"Water dripping from bathroom ceiling, guest moved towels to floor (confirmed by 3 systems)","first_seen":"2026-11-29T02:08Z","events":[{"id":"EV-9B158E80","source":"iot","source_ref":"leak-0907","occurred_at":"2026-11-29T02:08Z","room":"907","location":"Room 907","category":"leak","department":"engineering","priority":"P1","summary":"Leak sensor triggered","vip":false,"redactions":0},{"id":"EV-16BFA33E","source":"workorders","source_ref":"WO-5521","occurred_at":"2026-11-29T02:09Z","room":"907","location":"Room 907","category":"leak","department":"engineering","priority":"P1","summary":"Ceiling leak above bathroom vanity","vip":false,"redactions":0},{"id":"EV-5860061C","source":"pms","source_ref":"CMP-88122","occurred_at":"2026-11-29T02:11Z","room":"907","location":"Room 907","category":"leak","department":"engineering","priority":"P1","summary":"Water dripping from bathroom ceiling, guest moved towels to floor","vip":false,"redactions":0}],"route":"intell","delivery":{"route":"intell","mode":"outbox","status":"queued"},"sources":["iot","pms","workorders"]},{"id":"INC-1F81B2","location":"Room 1203","room":"1203","category":"hvac","department":"engineering","priority":"P2","summary":"Room very warm, thermostat set to 68 but feels like 80 (confirmed by 3 systems)","first_seen":"2026-11-29T02:15Z","events":[{"id":"EV-27CEEBB4","source":"iot","source_ref":"tstat-1203","occurred_at":"2026-11-29T02:15Z","room":"1203","location":"Room 1203","category":"hvac","department":"engineering","priority":"P3","summary":"Thermostat reading well above setpoint","vip":false,"redactions":0},{"id":"EV-6D6A9056","source":"pms","source_ref":"CMP-88123","occurred_at":"2026-11-29T02:18Z","room":"1203","location":"Room 1203","category":"hvac","department":"engineering","priority":"P3","summary":"Room very warm, thermostat set to 68 but feels like 80","vip":false,"redactions":0},{"id":"EV-F23F3A9D","source":"workorders","source_ref":"WO-5522","occurred_at":"2026-11-29T02:20Z","room":"1203","location":"Room 1203","category":"hvac","department":"engineering","priority":"P2","summary":"HVAC not cooling - guest complaint","vip":false,"redactions":0}],"route":"intell","delivery":{"route":"intell","mode":"outbox","status":"queued"},"sources":["iot","pms","workorders"]},{"id":"INC-1A43A5","location":"Room 702","room":"702","category":"linens","department":"housekeeping","priority":"P3","summary":"Requests extra pillows and a second duvet","first_seen":"2026-11-29T02:25Z","events":[{"id":"EV-1B750794","source":"pms","source_ref":"CMP-88124","occurred_at":"2026-11-29T02:25Z","room":"702","location":"Room 702","category":"linens","department":"housekeeping","priority":"P3","summary":"Requests extra pillows and a second duvet","vip":false,"redactions":0}],"route":"intell","delivery":{"route":"intell","mode":"outbox","status":"queued"},"sources":["pms"]},{"id":"INC-6F68B5","location":"Room 1511","room":"1511","category":"billing","department":"front_desk","priority":"P2","summary":"Folio shows minibar charge guest disputes","first_seen":"2026-11-29T02:31Z","events":[{"id":"EV-E6312371","source":"pms","source_ref":"CMP-88125","occurred_at":"2026-11-29T02:31Z","room":"1511","location":"Room 1511","category":"billing","department":"front_desk","priority":"P2","summary":"Folio shows minibar charge guest disputes","vip":true,"redactions":0}],"route":"intell","delivery":{"route":"intell","mode":"outbox","status":"queued"},"sources":["pms"]},{"id":"INC-0B44A9","location":"Lobby","room":null,"category":"wifi","department":"it","priority":"P3","summary":"Wi-Fi down in lobby lounge","first_seen":"2026-11-29T02:38Z","events":[{"id":"EV-EE22FEA4","source":"inbox","source_ref":"fd-20261128-2138@halcyon-hotel.example","occurred_at":"2026-11-29T02:38Z","room":null,"location":"Lobby","category":"wifi","department":"it","priority":"P3","summary":"Wi-Fi down in lobby lounge","vip":false,"redactions":1}],"route":"playbook","delivery":{"route":"playbook","mode":"outbox","status":"queued"},"sources":["inbox"]},{"id":"INC-E63705","location":"Lobby","room":null,"category":"doors","department":"engineering","priority":"P4","summary":"Revolving door sticking","first_seen":"2026-11-29T02:40Z","events":[{"id":"EV-004D4A20","source":"workorders","source_ref":"WO-5523","occurred_at":"2026-11-29T02:40Z","room":null,"location":"Lobby","category":"doors","department":"engineering","priority":"P4","summary":"Revolving door sticking","vip":false,"redactions":0}],"route":"intell","delivery":{"route":"intell","mode":"outbox","status":"queued"},"sources":["workorders"]},{"id":"INC-A03D8A","location":"Room 1604","room":"1604","category":"electrical","department":"engineering","priority":"P3","summary":"Bathroom fan rattling","first_seen":"2026-11-29T02:47Z","events":[{"id":"EV-B6BB79DD","source":"workorders","source_ref":"WO-5525","occurred_at":"2026-11-29T02:47Z","room":"1604","location":"Room 1604","category":"electrical","department":"engineering","priority":"P3","summary":"Bathroom fan rattling","vip":false,"redactions":0}],"route":"intell","delivery":{"route":"intell","mode":"outbox","status":"queued"},"sources":["workorders"]}],"dead_letters":[{"source":"workorders","ref":"WO-5524","reason":"unrecognised priority '???'","payload":{"WO #":"WO-5524","Location":"","Problem Desc":"Strange noise","Opened (local)":"yesterday","Pri":"???","Trade":"","Reported By":"unknown"}}],"retries":[{"source":"pms","label":"pms page 1","attempt":1,"ok":true},{"source":"pms","label":"pms page 2","attempt":1,"ok":false,"error":"rate limited (429)","wait_s":1.0},{"source":"pms","label":"pms page 2","attempt":2,"ok":true}],"trace":[{"stage":"collect","source":"pms","ref":"pms page 2","outcome":"retry","detail":"rate limited (429); waiting 1s"},{"stage":"collect","source":"pms","ref":"CMP-88121","outcome":"ok","detail":""},{"stage":"collect","source":"pms","ref":"CMP-88122","outcome":"ok","detail":""},{"stage":"collect","source":"pms","ref":"CMP-88123","outcome":"ok","detail":""},{"stage":"collect","source":"pms","ref":"CMP-88124","outcome":"ok","detail":""},{"stage":"collect","source":"pms","ref":"CMP-88125","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"WO-5521","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"WO-5522","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"WO-5523","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"WO-5524","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"WO-5525","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"-","outcome":"duplicate","detail":"1 exact duplicate row(s) dropped"},{"stage":"collect","source":"inbox","ref":"gr-20261128-2106@halcyon-hotel.example","outcome":"ok","detail":""},{"stage":"collect","source":"inbox","ref":"fd-20261128-2138@halcyon-hotel.example","outcome":"ok","detail":""},{"stage":"verify","source":"iot","ref":"tv-1412","outcome":"ok","detail":"signature valid"},{"stage":"verify","source":"iot","ref":"tstat-1203","outcome":"ok","detail":"signature valid"},{"stage":"verify","source":"iot","ref":"leak-0907","outcome":"ok","detail":"signature valid"},{"stage":"verify","source":"iot","ref":"tv-0815","outcome":"rejected","detail":"signature does not match the body"},{"stage":"normalize","source":"pms","ref":"CMP-88121","outcome":"ok","detail":"Room 1412 \u00b7 tv \u00b7 P2"},{"stage":"normalize","source":"pms","ref":"CMP-88122","outcome":"ok","detail":"Room 907 \u00b7 leak \u00b7 P1"},{"stage":"normalize","source":"pms","ref":"CMP-88123","outcome":"ok","detail":"Room 1203 \u00b7 hvac \u00b7 P3"},{"stage":"normalize","source":"pms","ref":"CMP-88124","outcome":"ok","detail":"Room 702 \u00b7 linens \u00b7 P3"},{"stage":"normalize","source":"pms","ref":"CMP-88125","outcome":"ok","detail":"Room 1511 \u00b7 billing \u00b7 P2"},{"stage":"normalize","source":"workorders","ref":"WO-5521","outcome":"ok","detail":"Room 907 \u00b7 leak \u00b7 P1"},{"stage":"normalize","source":"workorders","ref":"WO-5522","outcome":"ok","detail":"Room 1203 \u00b7 hvac \u00b7 P2"},{"stage":"normalize","source":"workorders","ref":"WO-5523","outcome":"ok","detail":"Lobby \u00b7 doors \u00b7 P4"},{"stage":"normalize","source":"workorders","ref":"WO-5524","outcome":"dead_letter","detail":"unrecognised priority '???'"},{"stage":"normalize","source":"workorders","ref":"WO-5525","outcome":"ok","detail":"Room 1604 \u00b7 electrical \u00b7 P3"},{"stage":"normalize","source":"inbox","ref":"gr-20261128-2106@halcyon-hotel.example","outcome":"ok","detail":"Room 1412 \u00b7 tv \u00b7 P2 \u00b7 3 PII removed"},{"stage":"normalize","source":"inbox","ref":"fd-20261128-2138@halcyon-hotel.example","outcome":"ok","detail":"Lobby \u00b7 wifi \u00b7 P3 \u00b7 1 PII removed"},{"stage":"normalize","source":"iot","ref":"tv-1412","outcome":"ok","detail":"Room 1412 \u00b7 tv \u00b7 P3"},{"stage":"normalize","source":"iot","ref":"tstat-1203","outcome":"ok","detail":"Room 1203 \u00b7 hvac \u00b7 P3"},{"stage":"normalize","source":"iot","ref":"leak-0907","outcome":"ok","detail":"Room 907 \u00b7 leak \u00b7 P1"},{"stage":"correlate","source":"inbox,iot,pms","ref":"INC-8D30F0","outcome":"merged","detail":"3 event(s) -> Room 1412 tv P2"},{"stage":"correlate","source":"iot,pms,workorders","ref":"INC-E84B42","outcome":"merged","detail":"3 event(s) -> Room 907 leak P1"},{"stage":"correlate","source":"iot,pms,workorders","ref":"INC-1F81B2","outcome":"merged","detail":"3 event(s) -> Room 1203 hvac P2"},{"stage":"correlate","source":"pms","ref":"INC-1A43A5","outcome":"single","detail":"1 event(s) -> Room 702 linens P3"},{"stage":"correlate","source":"pms","ref":"INC-6F68B5","outcome":"single","detail":"1 event(s) -> Room 1511 billing P2"},{"stage":"correlate","source":"inbox","ref":"INC-0B44A9","outcome":"single","detail":"1 event(s) -> Lobby wifi P3"},{"stage":"correlate","source":"workorders","ref":"INC-E63705","outcome":"single","detail":"1 event(s) -> Lobby doors P4"},{"stage":"correlate","source":"workorders","ref":"INC-A03D8A","outcome":"single","detail":"1 event(s) -> Room 1604 electrical P3"},{"stage":"deliver","source":"intell","ref":"INC-E84B42","outcome":"queued","detail":"Water dripping from bathroom ceiling, guest moved towels to floor (confirmed by 3 systems)"},{"stage":"deliver","source":"playbook","ref":"INC-8D30F0","outcome":"queued","detail":"Guest says TV shows No signal, kids pressed buttons on remote (confirmed by 3 systems)"},{"stage":"deliver","source":"intell","ref":"INC-1F81B2","outcome":"queued","detail":"Room very warm, thermostat set to 68 but feels like 80 (confirmed by 3 systems)"},{"stage":"deliver","source":"intell","ref":"INC-6F68B5","outcome":"queued","detail":"Folio shows minibar charge guest disputes"},{"stage":"deliver","source":"intell","ref":"INC-1A43A5","outcome":"queued","detail":"Requests extra pillows and a second duvet"},{"stage":"deliver","source":"playbook","ref":"INC-0B44A9","outcome":"queued","detail":"Wi-Fi down in lobby lounge"},{"stage":"deliver","source":"intell","ref":"INC-A03D8A","outcome":"queued","detail":"Bathroom fan rattling"},{"stage":"deliver","source":"intell","ref":"INC-E63705","outcome":"queued","detail":"Revolving door sticking"}],"raw_payloads":{"pms|CMP-88121":{"id":"CMP-88121","rm_no":"1412","complaint_txt":"Guest says TV shows No signal, kids pressed buttons on remote","logged":"11/28/2026 21:04","dept_code":"IT","guest":{"name":"Maria Lopez","vip":true,"phone":"+1 917 555 0142"}},"pms|CMP-88122":{"id":"CMP-88122","rm_no":"0907","complaint_txt":"Water dripping from bathroom ceiling, guest moved towels to floor","logged":"11/28/2026 21:11","dept_code":"ENG","guest":{"name":"Daniel Okafor","vip":false,"phone":"+1 646 555 0199"}},"pms|CMP-88123":{"id":"CMP-88123","rm_no":"1203","complaint_txt":"Room very warm, thermostat set to 68 but feels like 80","logged":"11/28/2026 21:18","dept_code":"ENG","guest":{"name":"Sofia Ricci","vip":false,"phone":null}},"pms|CMP-88124":{"id":"CMP-88124","rm_no":"0702","complaint_txt":"Requests extra pillows and a second duvet","logged":"11/28/2026 21:25","dept_code":"HSK","guest":{"name":"Hiro Tanaka","vip":false,"phone":null}},"pms|CMP-88125":{"id":"CMP-88125","rm_no":"1511","complaint_txt":"Folio shows minibar charge guest disputes","logged":"11/28/2026 21:31","dept_code":"FO","guest":{"name":"Amelia Grant","vip":true,"phone":"+1 212 555 0111"}},"workorders|WO-5521":{"WO #":"WO-5521","Location":"Rm 907","Problem Desc":"Ceiling leak above bathroom vanity","Opened (local)":"2026-11-28 9:09 PM","Pri":"urgent","Trade":"Plumbing","Reported By":"night houseman"},"workorders|WO-5522":{"WO #":"WO-5522","Location":"Room1203","Problem Desc":"HVAC not cooling - guest complaint","Opened (local)":"28/11/2026 21:20","Pri":"2","Trade":"HVAC","Reported By":"front desk"},"workorders|WO-5523":{"WO #":"WO-5523","Location":"Lobby","Problem Desc":"Revolving door sticking","Opened (local)":"2026-11-28 9:40 PM","Pri":"Low","Trade":"Doors","Reported By":"security"},"workorders|WO-5524":{"WO #":"WO-5524","Location":"","Problem Desc":"Strange noise","Opened (local)":"yesterday","Pri":"???","Trade":"","Reported By":"unknown"},"workorders|WO-5525":{"WO #":"WO-5525","Location":" 1604 ","Problem Desc":"Bathroom fan rattling","Opened (local)":"2026-11-28 9:47 PM","Pri":"3","Trade":"Electrical","Reported By":"engineering"},"inbox|gr-20261128-2106@halcyon-hotel.example":{"message_id":"gr-20261128-2106@halcyon-hotel.example","subject":"URGENT - TV not working rm 1412 (VIP)","from":"Guest Relations <guest.relations@halcyon-hotel.example>","date":"Sat, 28 Nov 2026 21:06:00 -0500","body":"Hi team,\n\nVIP guest Maria Lopez in 1412 called again, TV still says No signal.\nShe asked to be called back at +1 917 555 0142 or maria.lopez@example.com.\n\nThanks,\nGuest Relations"},"inbox|fd-20261128-2138@halcyon-hotel.example":{"message_id":"fd-20261128-2138@halcyon-hotel.example","subject":"Wi-Fi down in lobby lounge","from":"Front Desk <frontdesk@halcyon-hotel.example>","date":"Sat, 28 Nov 2026 21:38:00 -0500","body":"Several guests in the lobby lounge say the Wi-Fi connects but no pages load.\nCard machine at the bar is fine. One guest left card 4111 1111 1111 1111 on the bar receipt, shredded."},"iot|tv-1412":{"detail":{"input":"HDMI2","last_seen_s":95},"device_id":"tv-1412","room":"1412","ts":"2026-11-29T02:02:00Z","type":"tv.offline"},"iot|tstat-1203":{"detail":{"reading_f":81,"setpoint_f":68},"device_id":"tstat-1203","room":"1203","ts":"2026-11-29T02:15:00Z","type":"thermostat.high_temp"},"iot|leak-0907":{"detail":{"sensor":"bath-ceiling"},"device_id":"leak-0907","room":"907","ts":"2026-11-29T02:08:00Z","type":"leak.detected"}}}, down: {"summary":{"raw_records":12,"duplicates_dropped":1,"rejected_signatures":1,"dead_letters":1,"events":9,"incidents":6,"pii_redactions":4,"retries":4},"connector_status":{"pms":{"ok":false,"error":"server error (503)"},"workorders":{"ok":true,"records":5,"duplicates_dropped":1},"inbox":{"ok":true,"records":2},"iot":{"ok":true,"records":3,"rejected":1}},"events":[{"id":"EV-16BFA33E","source":"workorders","source_ref":"WO-5521","occurred_at":"2026-11-29T02:09Z","room":"907","location":"Room 907","category":"leak","department":"engineering","priority":"P1","summary":"Ceiling leak above bathroom vanity","vip":false,"redactions":0},{"id":"EV-F23F3A9D","source":"workorders","source_ref":"WO-5522","occurred_at":"2026-11-29T02:20Z","room":"1203","location":"Room 1203","category":"hvac","department":"engineering","priority":"P2","summary":"HVAC not cooling - guest complaint","vip":false,"redactions":0},{"id":"EV-004D4A20","source":"workorders","source_ref":"WO-5523","occurred_at":"2026-11-29T02:40Z","room":null,"location":"Lobby","category":"doors","department":"engineering","priority":"P4","summary":"Revolving door sticking","vip":false,"redactions":0},{"id":"EV-B6BB79DD","source":"workorders","source_ref":"WO-5525","occurred_at":"2026-11-29T02:47Z","room":"1604","location":"Room 1604","category":"electrical","department":"engineering","priority":"P3","summary":"Bathroom fan rattling","vip":false,"redactions":0},{"id":"EV-5316C99B","source":"inbox","source_ref":"gr-20261128-2106@halcyon-hotel.example","occurred_at":"2026-11-29T02:06Z","room":"1412","location":"Room 1412","category":"tv","department":"it","priority":"P2","summary":"URGENT - TV not working rm 1412 (VIP)","vip":true,"redactions":3},{"id":"EV-EE22FEA4","source":"inbox","source_ref":"fd-20261128-2138@halcyon-hotel.example","occurred_at":"2026-11-29T02:38Z","room":null,"location":"Lobby","category":"wifi","department":"it","priority":"P3","summary":"Wi-Fi down in lobby lounge","vip":false,"redactions":1},{"id":"EV-12F5F0B9","source":"iot","source_ref":"tv-1412","occurred_at":"2026-11-29T02:02Z","room":"1412","location":"Room 1412","category":"tv","department":"it","priority":"P3","summary":"TV controller reports the TV offline","vip":false,"redactions":0},{"id":"EV-27CEEBB4","source":"iot","source_ref":"tstat-1203","occurred_at":"2026-11-29T02:15Z","room":"1203","location":"Room 1203","category":"hvac","department":"engineering","priority":"P3","summary":"Thermostat reading well above setpoint","vip":false,"redactions":0},{"id":"EV-9B158E80","source":"iot","source_ref":"leak-0907","occurred_at":"2026-11-29T02:08Z","room":"907","location":"Room 907","category":"leak","department":"engineering","priority":"P1","summary":"Leak sensor triggered","vip":false,"redactions":0}],"incidents":[{"id":"INC-8D30F0","location":"Room 1412","room":"1412","category":"tv","department":"it","priority":"P2","summary":"URGENT - TV not working rm 1412 (VIP) (confirmed by 2 systems)","first_seen":"2026-11-29T02:02Z","events":[{"id":"EV-12F5F0B9","source":"iot","source_ref":"tv-1412","occurred_at":"2026-11-29T02:02Z","room":"1412","location":"Room 1412","category":"tv","department":"it","priority":"P3","summary":"TV controller reports the TV offline","vip":false,"redactions":0},{"id":"EV-5316C99B","source":"inbox","source_ref":"gr-20261128-2106@halcyon-hotel.example","occurred_at":"2026-11-29T02:06Z","room":"1412","location":"Room 1412","category":"tv","department":"it","priority":"P2","summary":"URGENT - TV not working rm 1412 (VIP)","vip":true,"redactions":3}],"route":"playbook","delivery":{"route":"playbook","mode":"outbox","status":"queued"},"sources":["inbox","iot"]},{"id":"INC-E84B42","location":"Room 907","room":"907","category":"leak","department":"engineering","priority":"P1","summary":"Ceiling leak above bathroom vanity (confirmed by 2 systems)","first_seen":"2026-11-29T02:08Z","events":[{"id":"EV-9B158E80","source":"iot","source_ref":"leak-0907","occurred_at":"2026-11-29T02:08Z","room":"907","location":"Room 907","category":"leak","department":"engineering","priority":"P1","summary":"Leak sensor triggered","vip":false,"redactions":0},{"id":"EV-16BFA33E","source":"workorders","source_ref":"WO-5521","occurred_at":"2026-11-29T02:09Z","room":"907","location":"Room 907","category":"leak","department":"engineering","priority":"P1","summary":"Ceiling leak above bathroom vanity","vip":false,"redactions":0}],"route":"intell","delivery":{"route":"intell","mode":"outbox","status":"queued"},"sources":["iot","workorders"]},{"id":"INC-1F81B2","location":"Room 1203","room":"1203","category":"hvac","department":"engineering","priority":"P2","summary":"HVAC not cooling - guest complaint (confirmed by 2 systems)","first_seen":"2026-11-29T02:15Z","events":[{"id":"EV-27CEEBB4","source":"iot","source_ref":"tstat-1203","occurred_at":"2026-11-29T02:15Z","room":"1203","location":"Room 1203","category":"hvac","department":"engineering","priority":"P3","summary":"Thermostat reading well above setpoint","vip":false,"redactions":0},{"id":"EV-F23F3A9D","source":"workorders","source_ref":"WO-5522","occurred_at":"2026-11-29T02:20Z","room":"1203","location":"Room 1203","category":"hvac","department":"engineering","priority":"P2","summary":"HVAC not cooling - guest complaint","vip":false,"redactions":0}],"route":"intell","delivery":{"route":"intell","mode":"outbox","status":"queued"},"sources":["iot","workorders"]},{"id":"INC-0B44A9","location":"Lobby","room":null,"category":"wifi","department":"it","priority":"P3","summary":"Wi-Fi down in lobby lounge","first_seen":"2026-11-29T02:38Z","events":[{"id":"EV-EE22FEA4","source":"inbox","source_ref":"fd-20261128-2138@halcyon-hotel.example","occurred_at":"2026-11-29T02:38Z","room":null,"location":"Lobby","category":"wifi","department":"it","priority":"P3","summary":"Wi-Fi down in lobby lounge","vip":false,"redactions":1}],"route":"playbook","delivery":{"route":"playbook","mode":"outbox","status":"queued"},"sources":["inbox"]},{"id":"INC-E63705","location":"Lobby","room":null,"category":"doors","department":"engineering","priority":"P4","summary":"Revolving door sticking","first_seen":"2026-11-29T02:40Z","events":[{"id":"EV-004D4A20","source":"workorders","source_ref":"WO-5523","occurred_at":"2026-11-29T02:40Z","room":null,"location":"Lobby","category":"doors","department":"engineering","priority":"P4","summary":"Revolving door sticking","vip":false,"redactions":0}],"route":"intell","delivery":{"route":"intell","mode":"outbox","status":"queued"},"sources":["workorders"]},{"id":"INC-A03D8A","location":"Room 1604","room":"1604","category":"electrical","department":"engineering","priority":"P3","summary":"Bathroom fan rattling","first_seen":"2026-11-29T02:47Z","events":[{"id":"EV-B6BB79DD","source":"workorders","source_ref":"WO-5525","occurred_at":"2026-11-29T02:47Z","room":"1604","location":"Room 1604","category":"electrical","department":"engineering","priority":"P3","summary":"Bathroom fan rattling","vip":false,"redactions":0}],"route":"intell","delivery":{"route":"intell","mode":"outbox","status":"queued"},"sources":["workorders"]}],"dead_letters":[{"source":"workorders","ref":"WO-5524","reason":"unrecognised priority '???'","payload":{"WO #":"WO-5524","Location":"","Problem Desc":"Strange noise","Opened (local)":"yesterday","Pri":"???","Trade":"","Reported By":"unknown"}}],"retries":[{"source":"pms","label":"pms page 1","attempt":1,"ok":false,"error":"server error (503)","wait_s":0.5},{"source":"pms","label":"pms page 1","attempt":2,"ok":false,"error":"server error (503)","wait_s":1.0},{"source":"pms","label":"pms page 1","attempt":3,"ok":false,"error":"server error (503)","wait_s":2.0},{"source":"pms","label":"pms page 1","attempt":4,"ok":false,"error":"server error (503)","wait_s":4.0}],"trace":[{"stage":"collect","source":"pms","ref":"pms page 1","outcome":"retry","detail":"server error (503); waiting 0.5s"},{"stage":"collect","source":"pms","ref":"pms page 1","outcome":"retry","detail":"server error (503); waiting 1s"},{"stage":"collect","source":"pms","ref":"pms page 1","outcome":"retry","detail":"server error (503); waiting 2s"},{"stage":"collect","source":"pms","ref":"pms page 1","outcome":"retry","detail":"server error (503); waiting 4s"},{"stage":"collect","source":"pms","ref":"-","outcome":"connector_down","detail":"server error (503). Other systems carry on."},{"stage":"collect","source":"workorders","ref":"WO-5521","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"WO-5522","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"WO-5523","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"WO-5524","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"WO-5525","outcome":"ok","detail":""},{"stage":"collect","source":"workorders","ref":"-","outcome":"duplicate","detail":"1 exact duplicate row(s) dropped"},{"stage":"collect","source":"inbox","ref":"gr-20261128-2106@halcyon-hotel.example","outcome":"ok","detail":""},{"stage":"collect","source":"inbox","ref":"fd-20261128-2138@halcyon-hotel.example","outcome":"ok","detail":""},{"stage":"verify","source":"iot","ref":"tv-1412","outcome":"ok","detail":"signature valid"},{"stage":"verify","source":"iot","ref":"tstat-1203","outcome":"ok","detail":"signature valid"},{"stage":"verify","source":"iot","ref":"leak-0907","outcome":"ok","detail":"signature valid"},{"stage":"verify","source":"iot","ref":"tv-0815","outcome":"rejected","detail":"signature does not match the body"},{"stage":"normalize","source":"workorders","ref":"WO-5521","outcome":"ok","detail":"Room 907 \u00b7 leak \u00b7 P1"},{"stage":"normalize","source":"workorders","ref":"WO-5522","outcome":"ok","detail":"Room 1203 \u00b7 hvac \u00b7 P2"},{"stage":"normalize","source":"workorders","ref":"WO-5523","outcome":"ok","detail":"Lobby \u00b7 doors \u00b7 P4"},{"stage":"normalize","source":"workorders","ref":"WO-5524","outcome":"dead_letter","detail":"unrecognised priority '???'"},{"stage":"normalize","source":"workorders","ref":"WO-5525","outcome":"ok","detail":"Room 1604 \u00b7 electrical \u00b7 P3"},{"stage":"normalize","source":"inbox","ref":"gr-20261128-2106@halcyon-hotel.example","outcome":"ok","detail":"Room 1412 \u00b7 tv \u00b7 P2 \u00b7 3 PII removed"},{"stage":"normalize","source":"inbox","ref":"fd-20261128-2138@halcyon-hotel.example","outcome":"ok","detail":"Lobby \u00b7 wifi \u00b7 P3 \u00b7 1 PII removed"},{"stage":"normalize","source":"iot","ref":"tv-1412","outcome":"ok","detail":"Room 1412 \u00b7 tv \u00b7 P3"},{"stage":"normalize","source":"iot","ref":"tstat-1203","outcome":"ok","detail":"Room 1203 \u00b7 hvac \u00b7 P3"},{"stage":"normalize","source":"iot","ref":"leak-0907","outcome":"ok","detail":"Room 907 \u00b7 leak \u00b7 P1"},{"stage":"correlate","source":"inbox,iot","ref":"INC-8D30F0","outcome":"merged","detail":"2 event(s) -> Room 1412 tv P2"},{"stage":"correlate","source":"iot,workorders","ref":"INC-E84B42","outcome":"merged","detail":"2 event(s) -> Room 907 leak P1"},{"stage":"correlate","source":"iot,workorders","ref":"INC-1F81B2","outcome":"merged","detail":"2 event(s) -> Room 1203 hvac P2"},{"stage":"correlate","source":"inbox","ref":"INC-0B44A9","outcome":"single","detail":"1 event(s) -> Lobby wifi P3"},{"stage":"correlate","source":"workorders","ref":"INC-E63705","outcome":"single","detail":"1 event(s) -> Lobby doors P4"},{"stage":"correlate","source":"workorders","ref":"INC-A03D8A","outcome":"single","detail":"1 event(s) -> Room 1604 electrical P3"},{"stage":"deliver","source":"intell","ref":"INC-E84B42","outcome":"queued","detail":"Ceiling leak above bathroom vanity (confirmed by 2 systems)"},{"stage":"deliver","source":"playbook","ref":"INC-8D30F0","outcome":"queued","detail":"URGENT - TV not working rm 1412 (VIP) (confirmed by 2 systems)"},{"stage":"deliver","source":"intell","ref":"INC-1F81B2","outcome":"queued","detail":"HVAC not cooling - guest complaint (confirmed by 2 systems)"},{"stage":"deliver","source":"playbook","ref":"INC-0B44A9","outcome":"queued","detail":"Wi-Fi down in lobby lounge"},{"stage":"deliver","source":"intell","ref":"INC-A03D8A","outcome":"queued","detail":"Bathroom fan rattling"},{"stage":"deliver","source":"intell","ref":"INC-E63705","outcome":"queued","detail":"Revolving door sticking"}],"raw_payloads":{"workorders|WO-5521":{"WO #":"WO-5521","Location":"Rm 907","Problem Desc":"Ceiling leak above bathroom vanity","Opened (local)":"2026-11-28 9:09 PM","Pri":"urgent","Trade":"Plumbing","Reported By":"night houseman"},"workorders|WO-5522":{"WO #":"WO-5522","Location":"Room1203","Problem Desc":"HVAC not cooling - guest complaint","Opened (local)":"28/11/2026 21:20","Pri":"2","Trade":"HVAC","Reported By":"front desk"},"workorders|WO-5523":{"WO #":"WO-5523","Location":"Lobby","Problem Desc":"Revolving door sticking","Opened (local)":"2026-11-28 9:40 PM","Pri":"Low","Trade":"Doors","Reported By":"security"},"workorders|WO-5524":{"WO #":"WO-5524","Location":"","Problem Desc":"Strange noise","Opened (local)":"yesterday","Pri":"???","Trade":"","Reported By":"unknown"},"workorders|WO-5525":{"WO #":"WO-5525","Location":" 1604 ","Problem Desc":"Bathroom fan rattling","Opened (local)":"2026-11-28 9:47 PM","Pri":"3","Trade":"Electrical","Reported By":"engineering"},"inbox|gr-20261128-2106@halcyon-hotel.example":{"message_id":"gr-20261128-2106@halcyon-hotel.example","subject":"URGENT - TV not working rm 1412 (VIP)","from":"Guest Relations <guest.relations@halcyon-hotel.example>","date":"Sat, 28 Nov 2026 21:06:00 -0500","body":"Hi team,\n\nVIP guest Maria Lopez in 1412 called again, TV still says No signal.\nShe asked to be called back at +1 917 555 0142 or maria.lopez@example.com.\n\nThanks,\nGuest Relations"},"inbox|fd-20261128-2138@halcyon-hotel.example":{"message_id":"fd-20261128-2138@halcyon-hotel.example","subject":"Wi-Fi down in lobby lounge","from":"Front Desk <frontdesk@halcyon-hotel.example>","date":"Sat, 28 Nov 2026 21:38:00 -0500","body":"Several guests in the lobby lounge say the Wi-Fi connects but no pages load.\nCard machine at the bar is fine. One guest left card 4111 1111 1111 1111 on the bar receipt, shredded."},"iot|tv-1412":{"detail":{"input":"HDMI2","last_seen_s":95},"device_id":"tv-1412","room":"1412","ts":"2026-11-29T02:02:00Z","type":"tv.offline"},"iot|tstat-1203":{"detail":{"reading_f":81,"setpoint_f":68},"device_id":"tstat-1203","room":"1203","ts":"2026-11-29T02:15:00Z","type":"thermostat.high_temp"},"iot|leak-0907":{"detail":{"sensor":"bath-ceiling"},"device_id":"leak-0907","room":"907","ts":"2026-11-29T02:08:00Z","type":"leak.detected"}}}};
+const SRC = {pms:{name:"PMS",sub:"guest complaints API",c:"var(--pms)",y:40},workorders:{name:"Work orders",sub:"CSV export",c:"var(--wo)",y:130},
+  inbox:{name:"IT inbox",sub:"email",c:"var(--inbox)",y:220},iot:{name:"Devices",sub:"signed webhooks",c:"var(--iot)",y:310}};
+const DEST = {playbook:{name:"Playbook",sub:"IT tickets",y:110},intell:{name:"InTell",sub:"team lanes",y:250}};
+const DEPT = {it:"IT",engineering:"Engineering",housekeeping:"Housekeeping",front_desk:"Front desk"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const NS = "http://www.w3.org/2000/svg";
+let scenario = "normal", running = false, timer = null, selected = null, fixedDL = false;
+const svg = $("panel");
+
+function draw(){
+  const hub = {x:420,y:60,w:180,h:290};
+  let s = "";
+  for (const [k, S] of Object.entries(SRC)) {
+    const y = S.y + 32, hy = hub.y + 50 + Object.keys(SRC).indexOf(k) * 62;
+    s += `<path id="c-${k}" d="M240 ${y} C330 ${y} 330 ${hy} ${hub.x} ${hy}" fill="none" stroke="${S.c}" stroke-width="5" stroke-linecap="round" opacity=".85"/>`;
+  }
+  for (const [k, D] of Object.entries(DEST)) {
+    const y = D.y + 32, hy = hub.y + 100 + (k === "playbook" ? 0 : 90);
+    s += `<path id="c-${k}" d="M${hub.x+hub.w} ${hy} C680 ${hy} 680 ${y} 760 ${y}" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" opacity=".7"/>`;
+  }
+  s += `<path id="c-tray" d="M510 ${hub.y+hub.h} L510 386" fill="none" stroke="var(--red)" stroke-width="3" stroke-dasharray="6 6"/>`;
+  for (const [k, S] of Object.entries(SRC)) {
+    s += `<g id="p-${k}"><rect x="20" y="${S.y}" width="220" height="64" rx="12" fill="var(--panel)" stroke="var(--rule)" stroke-width="1.5"/>
+      <circle cx="44" cy="${S.y+32}" r="9" fill="${S.c}"/><text x="64" y="${S.y+28}" font-size="17" font-weight="700" fill="var(--ink)">${S.name}</text>
+      <text x="64" y="${S.y+48}" font-size="13" fill="var(--mute)">${S.sub}</text>
+      <text id="b-${k}" x="230" y="${S.y+20}" font-size="12" font-weight="700" text-anchor="end" fill="var(--warn)"></text>
+      <circle cx="240" cy="${S.y+32}" r="6" fill="var(--ink)"/></g>`;
+  }
+  s += `<g><rect id="hub" x="${hub.x}" y="${hub.y}" width="${hub.w}" height="${hub.h}" rx="18" fill="var(--ink)"/>
+    <text x="510" y="${hub.y+38}" text-anchor="middle" font-size="20" font-weight="800" fill="var(--panel)">Switchboard</text>
+    <text id="hubStage" x="510" y="${hub.y+64}" text-anchor="middle" font-size="13" fill="var(--panel)" opacity=".75">idle</text>`;
+  ["verify","normalize","redact","merge"].forEach((t,i) => s += `<rect x="${hub.x+24}" y="${hub.y+92+i*46}" width="${hub.w-48}" height="34" rx="8" fill="none" stroke="var(--panel)" stroke-opacity=".3"/><text id="h-${t}" x="510" y="${hub.y+114+i*46}" text-anchor="middle" font-size="14" fill="var(--panel)" opacity=".8">${t}</text>`);
+  s += `</g>`;
+  for (const [k, D] of Object.entries(DEST)) {
+    s += `<g><rect x="760" y="${D.y}" width="220" height="64" rx="12" fill="var(--panel)" stroke="var(--rule)" stroke-width="1.5"/>
+      <circle cx="760" cy="${D.y+32}" r="6" fill="var(--ink)"/><text x="784" y="${D.y+28}" font-size="17" font-weight="700" fill="var(--ink)">${D.name}</text>
+      <text x="784" y="${D.y+48}" font-size="13" fill="var(--mute)">${D.sub}</text>
+      <text id="n-${k}" x="964" y="${D.y+40}" text-anchor="end" font-size="26" font-weight="800" fill="var(--ink)">0</text></g>`;
+  }
+  s += `<g><rect x="420" y="386" width="180" height="40" rx="10" fill="var(--redsoft)" stroke="var(--red)" stroke-dasharray="5 4"/>
+    <text x="510" y="411" text-anchor="middle" font-size="13" font-weight="700" fill="var(--red)">Dead-letter tray <tspan id="n-tray">0</tspan></text></g>
+    <g id="pulses"></g>`;
+  svg.innerHTML = s;
+}
+
+function pulse(pathId, color, opts = {}){
+  const path = $(pathId); if (!path) return;
+  const dot = document.createElementNS(NS, "circle");
+  dot.setAttribute("r", 8); dot.setAttribute("fill", color); dot.setAttribute("stroke", "var(--panel)"); dot.setAttribute("stroke-width", 2);
+  $("pulses").appendChild(dot);
+  const len = path.getTotalLength(), stop = opts.stopAt ?? 1, dur = 700 / speed(), t0 = performance.now();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function frame(now){
+    const k = reduce ? stop : Math.min(stop, (now - t0) / dur);
+    const p = path.getPointAtLength(len * k);
+    dot.setAttribute("cx", p.x); dot.setAttribute("cy", p.y);
+    if (k < stop) requestAnimationFrame(frame);
+    else { if (opts.fail) dot.setAttribute("fill", "var(--red)"); setTimeout(() => dot.remove(), opts.fail ? 500 : 80); }
+  }
+  requestAnimationFrame(frame);
+}
+const speed = () => +$("speed").value;
+
+let K;
+function resetKpis(){ K = {raw:0,dup:0,rej:0,dl:0,inc:0,pii:0,retry:0}; renderKpis(); }
+function renderKpis(){
+  const d = [["raw","Raw records in"],["inc","Tickets sent"],["dup","Duplicates dropped"],["rej","Forged webhooks blocked"],["dl","Dead letters"],["pii","Personal details removed"],["retry","Retries"]];
+  $("kpis").innerHTML = `<div class="kpi big"><b>${K.raw} → ${K.inc}</b><span>records in → tickets out</span></div>` +
+    d.slice(2).map(([k, l]) => `<div class="kpi ${(k === "rej" || k === "dl") && K[k] ? "bad" : ""}"><b>${K[k]}</b><span>${l}</span></div>`).join("");
+}
+function logLine(st, tagCls, tag, text){
+  const div = document.createElement("div");
+  div.innerHTML = `<span class="st">${esc(st)}</span><span><span class="tag ${tagCls}">${esc(tag)}</span></span><span>${text}</span>`;
+  $("log").appendChild(div); $("log").scrollTop = $("log").scrollHeight;
+}
+const srcChip = k => `<span class="src" style="--c:${SRC[k]?.c || "var(--ink)"}">${esc(SRC[k]?.name || k)}</span>`;
+
+function play(){
+  if (running) return;
+  const T = TRACES[scenario];
+  T.incidents = T.incidents.filter(x => x.id !== "INC-FIXED");
+  running = true; selected = null; fixedDL = false; $("run").disabled = true; $("run").textContent = "Syncing…";
+  draw(); resetKpis(); $("log").innerHTML = ""; $("incs").innerHTML = ""; $("ba").innerHTML = '<div class="empty">Select a ticket above.</div>'; $("dlq").innerHTML = '<div class="empty">Watching for problems…</div>';
+  const counts = {playbook:0, intell:0, tray:0}, shown = new Set();
+  let i = 0;
+  const steps = T.trace;
+  function next(){
+    if (i >= steps.length) return finish(T);
+    const s = steps[i++], src = s.source, col = SRC[src]?.c || "var(--ink)";
+    $("hubStage").textContent = s.stage;
+    let wait = 240;
+    if (s.stage === "collect" && s.outcome === "ok") { K.raw++; pulse("c-" + src, col); logLine("collect", "ok", "ok", `${srcChip(src)} <span class="mono">${esc(s.ref)}</span>`); }
+    else if (s.outcome === "retry") { K.retry++; $("b-" + src).textContent = "429 · retrying"; logLine("collect", "warn", "retry", `${srcChip(src)} ${esc(s.detail)}`); wait = 700; setTimeout(() => { const b = $("b-" + src); if (b && b.textContent.startsWith("429")) b.textContent = ""; }, 1400 / speed()); }
+    else if (s.outcome === "connector_down") { $("b-" + src).textContent = "DOWN"; $("b-" + src).setAttribute("fill", "var(--red)"); logLine("collect", "bad", "down", `${srcChip(src)} ${esc(s.detail)}`); wait = 700; }
+    else if (s.outcome === "duplicate") { const n = parseInt(s.detail) || 1; K.raw += n; K.dup += n; pulse("c-" + src, col, {stopAt:.98, fail:true}); logLine("collect", "warn", "duplicate", `${srcChip(src)} ${esc(s.detail)}`); }
+    else if (s.stage === "verify") { K.raw++; if (s.outcome === "ok") { pulse("c-iot", col); logLine("verify", "ok", "signed", `${srcChip("iot")} <span class="mono">${esc(s.ref)}</span> signature valid`); }
+      else { K.rej++; pulse("c-iot", col, {stopAt:.97, fail:true}); logLine("verify", "bad", "blocked", `${srcChip("iot")} <span class="mono">${esc(s.ref)}</span> ${esc(s.detail)}`); wait = 600; } }
+    else if (s.stage === "normalize") {
+      if (s.outcome === "ok") { const m = s.detail.match(/(\d+) PII removed/); if (m) K.pii += +m[1]; logLine("clean", "ok", "clean", `${srcChip(src)} <span class="mono">${esc(s.ref)}</span> → ${esc(s.detail)}`); wait = 150; }
+      else { K.dl++; counts.tray++; $("n-tray").textContent = counts.tray; pulse("c-tray", "var(--red)"); logLine("clean", "bad", "dead letter", `${srcChip(src)} <span class="mono">${esc(s.ref)}</span> ${esc(s.detail)}`); wait = 600; }
+    }
+    else if (s.stage === "correlate") { logLine("merge", s.outcome === "merged" ? "warn" : "", s.outcome, `${esc(s.detail)}${s.outcome === "merged" ? " · from " + s.source.split(",").map(srcChip).join(" ") : ""}`); wait = s.outcome === "merged" ? 500 : 160; }
+    else if (s.stage === "deliver") { K.inc++; counts[src]++; $("n-" + src).textContent = counts[src]; pulse("c-" + src, "var(--ink)"); addIncident(T, s.ref); logLine("deliver", "ok", src, esc(s.detail)); wait = 380; }
+    renderKpis();
+    timer = setTimeout(next, wait / speed());
+  }
+  next();
+}
+
+function addIncident(T, id){
+  const inc = T.incidents.find(x => x.id === id); if (!inc) return;
+  const b = document.createElement("button"); b.className = "inc"; b.dataset.id = id; b.setAttribute("aria-pressed", "false");
+  b.innerHTML = `<div class="r1"><span class="p ${esc(inc.priority)}">${esc(inc.priority)}</span><span>${esc(inc.location)}</span><span>· ${esc(DEPT[inc.department] || inc.department)}</span><span class="mono">· ${esc(inc.id)}</span></div>
+    <div class="t">${esc(inc.summary)}</div>
+    <div class="r2">${inc.sources.map(srcChip).join("")}<span class="route">→ ${inc.route === "playbook" ? "Playbook" : "InTell"}</span></div>`;
+  b.onclick = () => select(T, id);
+  if ($("incs").querySelector(".empty")) $("incs").innerHTML = "";
+  $("incs").appendChild(b);
+}
+
+function highlightPII(json, payload){
+  let out = esc(json);
+  const pii = [];
+  const g = payload.guest || {};
+  [g.name, g.phone].forEach(v => v && pii.push(v));
+  const body = String(payload.body || "");
+  (body.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || []).forEach(v => pii.push(v));
+  (body.match(/\+?\d[\d ()-]{8,}\d/g) || []).forEach(v => pii.push(v));
+  (body.match(/guest\s+([A-Z][a-z]+ [A-Z][a-z]+)/g) || []).forEach(v => pii.push(v.replace(/^guest\s+/, "")));
+  [...new Set(pii)].sort((a, b) => b.length - a.length).forEach(v => { out = out.split(esc(v)).join(`<mark class="red">${esc(v)}</mark>`); });
+  return out;
+}
+
+function select(T, id){
+  selected = id;
+  document.querySelectorAll(".inc").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
+  const inc = T.incidents.find(x => x.id === id);
+  $("baTitle").textContent = `Before and after · ${inc.location} ${inc.category}`;
+  $("ba").innerHTML = inc.events.map(ev => {
+    const raw = T.raw_payloads[ev.source + "|" + ev.source_ref] || {};
+    const rows = [["Location", ev.location], ["When (UTC)", ev.occurred_at], ["Problem", ev.category], ["Team", DEPT[ev.department]], ["Priority", ev.priority + (ev.vip ? " (VIP)" : "")], ["Summary", ev.summary]];
+    return `<div class="pair"><div><p class="lbl">${srcChip(ev.source)} sent</p><pre>${highlightPII(JSON.stringify(raw, null, 1), raw)}</pre></div>
+      <div><p class="lbl">Switchboard cleaned</p><table class="clean">${rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>${ev.redactions ? `<p class="lbl" style="margin-top:6px">${ev.redactions} personal detail${ev.redactions > 1 ? "s" : ""} removed</p>` : ""}</div></div>`;
+  }).join("") + `<p class="sub" style="margin:0">Merged into one ${inc.priority} ticket for ${esc(DEPT[inc.department])}: “${esc(inc.summary)}”</p>`;
+}
+
+function renderDLQ(T){
+  if (!T.dead_letters.length) { $("dlq").innerHTML = '<div class="empty">Nothing waiting.</div>'; return; }
+  const d = T.dead_letters[0];
+  if (fixedDL) { $("dlq").innerHTML = `<div class="fixed">Fixed and replayed. ${esc(d.ref)} is now a ticket.</div>`; return; }
+  $("dlq").innerHTML = T.dead_letters.map(d => `<div class="dl"><p class="why">${esc(d.source)} · ${esc(d.ref)}: ${esc(d.reason)}</p><pre>${esc(JSON.stringify(d.payload, null, 1))}</pre>
+    <div class="fix"><label>Location<input id="fxLoc" value="Rm 1105" maxlength="20"></label>
+    <label>Priority<select id="fxPri"><option value="P2">P2 · high</option><option value="P3" selected>P3 · medium</option><option value="P4">P4 · low</option></select></label>
+    <button class="run" id="fxGo" type="button">Fix and replay</button></div><p class="err" id="fxErr" style="color:var(--red);font-size:13px;margin:6px 0 0"></p></div>`).join("");
+  $("fxLoc").addEventListener("input", () => $("fxErr").textContent = "");
+  $("fxGo").onclick = () => {
+    const loc = $("fxLoc").value.trim(), m = loc.match(/^(?:rm|room)?\s*#?\s*0*(\d{3,4})$/i);
+    if (!loc) { $("fxErr").textContent = "Enter a room or area first."; return; }
+    const room = m ? m[1] : null, location = m ? "Room " + m[1] : loc.replace(/\b\w/g, c => c.toUpperCase());
+    const inc = {id:"INC-FIXED", location, room, category:"general", department:"engineering", priority:$("fxPri").value,
+      summary:d.payload["Problem Desc"] || "Fixed record", sources:["workorders"], route:"intell", events:[]};
+    T.incidents.push(inc); fixedDL = true; K.dl--; K.inc++; renderKpis();
+    const n = $("n-intell"); n.textContent = +n.textContent + 1; $("n-tray").textContent = 0;
+    pulse("c-intell", "var(--ink)"); addIncident(T, "INC-FIXED"); logLine("replay", "ok", "intell", `${esc(d.ref)} fixed by a person and replayed → ${esc(location)} ${inc.priority}`);
+    renderDLQ(T);
+  };
+}
+
+function finish(T){
+  running = false; $("run").disabled = false; $("run").textContent = "Run again"; $("hubStage").textContent = "done";
+  const s = T.summary;
+  $("title").textContent = `${s.raw_records} records from 4 hotel systems became ${s.incidents} tickets`;
+  K = {raw:s.raw_records, dup:s.duplicates_dropped, rej:s.rejected_signatures, dl:s.dead_letters, inc:s.incidents, pii:s.pii_redactions, retry:s.retries}; renderKpis();
+  renderDLQ(T);
+  const first = T.incidents.find(x => x.sources.length > 1) || T.incidents[0];
+  if (first) select(T, first.id);
+}
+
+function setScenario(sc){
+  if (running) { clearTimeout(timer); running = false; }
+  scenario = sc; $("scNormal").setAttribute("aria-pressed", String(sc === "normal")); $("scDown").setAttribute("aria-pressed", String(sc === "down"));
+  $("run").disabled = false; $("run").textContent = "Run sync";
+}
+$("run").addEventListener("click", play);
+$("scNormal").addEventListener("click", () => { setScenario("normal"); play(); });
+$("scDown").addEventListener("click", () => { setScenario("down"); play(); });
+
+draw(); resetKpis();
+setTimeout(play, 600);
+}
+</script>
+</body>
+</html>

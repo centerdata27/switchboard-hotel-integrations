@@ -1,0 +1,7 @@
+{
+  "data": [
+    {"id": "CMP-88124", "rm_no": "0702", "complaint_txt": "Requests extra pillows and a second duvet", "logged": "11/28/2026 21:25", "dept_code": "HSK", "guest": {"name": "Hiro Tanaka", "vip": false, "phone": null}},
+    {"id": "CMP-88125", "rm_no": "1511", "complaint_txt": "Folio shows minibar charge guest disputes", "logged": "11/28/2026 21:31", "dept_code": "FO", "guest": {"name": "Amelia Grant", "vip": true, "phone": "+1 212 555 0111"}}
+  ],
+  "next_page": null
+}

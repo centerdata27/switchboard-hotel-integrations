@@ -1,0 +1,55 @@
+{
+  "_comment": "Field mappings and rules. Onboarding a new hotel should mean editing this file, not the code.",
+  "hotel_timezone": "America/New_York",
+  "correlation_window_minutes": 45,
+  "sources": {
+    "pms": {
+      "label": "PMS guest complaints (StayCloud API)",
+      "fields": {"ref": "id", "room": "rm_no", "text": "complaint_txt", "time": "logged", "dept": "dept_code", "vip": "guest.vip"},
+      "pii_fields": ["guest.name", "guest.phone"],
+      "time_formats": ["%m/%d/%Y %H:%M"],
+      "dept_map": {"IT": "it", "ENG": "engineering", "HSK": "housekeeping", "FO": "front_desk"},
+      "default_priority": "P3"
+    },
+    "workorders": {
+      "label": "Work orders (FixFlow CSV export)",
+      "fields": {"ref": "WO #", "room": "Location", "text": "Problem Desc", "time": "Opened (local)", "priority": "Pri", "dept": "Trade"},
+      "pii_fields": ["Reported By"],
+      "time_formats": ["%Y-%m-%d %I:%M %p", "%d/%m/%Y %H:%M"],
+      "dept_map": {"Plumbing": "engineering", "HVAC": "engineering", "Electrical": "engineering", "Doors": "engineering"},
+      "priority_map": {"urgent": "P1", "1": "P1", "high": "P2", "2": "P2", "3": "P3", "medium": "P3", "low": "P4", "4": "P4"},
+      "default_priority": "P3"
+    },
+    "inbox": {
+      "label": "IT inbox (email)",
+      "fields": {"ref": "message_id", "text": "subject", "body": "body", "time": "date"},
+      "time_formats": ["rfc2822"],
+      "dept_default": "it",
+      "priority_keywords": {"urgent": "P2"},
+      "default_priority": "P3"
+    },
+    "iot": {
+      "label": "In-room devices (webhooks)",
+      "fields": {"ref": "device_id", "room": "room", "type": "type", "time": "ts"},
+      "time_formats": ["iso"],
+      "type_map": {
+        "tv.offline": {"category": "tv", "priority": "P3", "text": "TV controller reports the TV offline"},
+        "thermostat.high_temp": {"category": "hvac", "priority": "P3", "text": "Thermostat reading well above setpoint"},
+        "leak.detected": {"category": "leak", "priority": "P1", "text": "Leak sensor triggered"}
+      },
+      "default_priority": "P3"
+    }
+  },
+  "categories": {
+    "leak": {"department": "engineering", "keywords": ["leak", "dripping", "flood", "water coming"], "min_priority": "P1"},
+    "hvac": {"department": "engineering", "keywords": ["hvac", "thermostat", "warm", "too hot", "cooling", "heat", "ac "]},
+    "tv": {"department": "it", "keywords": ["tv", "no signal", "remote", "television"]},
+    "wifi": {"department": "it", "keywords": ["wi-fi", "wifi", "internet", "no pages load"]},
+    "linens": {"department": "housekeeping", "keywords": ["pillow", "duvet", "towel", "sheets", "blanket"]},
+    "billing": {"department": "front_desk", "keywords": ["folio", "charge", "bill", "invoice"]},
+    "doors": {"department": "engineering", "keywords": ["door", "lock"]},
+    "electrical": {"department": "engineering", "keywords": ["fan", "light", "outlet", "power"]}
+  },
+  "vip_bump": true,
+  "routes": {"it": "playbook", "engineering": "intell", "housekeeping": "intell", "front_desk": "intell"}
+}

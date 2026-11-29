@@ -1,0 +1,6 @@
+[
+  {"device_id": "tv-1412", "type": "tv.offline", "room": "1412", "ts": "2026-11-29T02:02:00Z", "detail": {"input": "HDMI2", "last_seen_s": 95}},
+  {"device_id": "tstat-1203", "type": "thermostat.high_temp", "room": "1203", "ts": "2026-11-29T02:15:00Z", "detail": {"setpoint_f": 68, "reading_f": 81}},
+  {"device_id": "leak-0907", "type": "leak.detected", "room": "907", "ts": "2026-11-29T02:08:00Z", "detail": {"sensor": "bath-ceiling"}},
+  {"device_id": "tv-0815", "type": "tv.offline", "room": "815", "ts": "2026-11-29T02:30:00Z", "detail": {"input": "HDMI1", "last_seen_s": 40}, "_tamper": true}
+]

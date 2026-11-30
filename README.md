@@ -29,6 +29,25 @@ Switchboard connects to all four, read-only. It maps each system's messy format 
 
 Three problems (the TV in 1412, the leak in 907, the heat in 1203) were each reported by **three different systems** and each became **one** ticket.
 
+## How Playbook, InTell and Switchboard work together
+
+The three apps share one message bus, so a request can travel through all of them. On the live demos the bus runs in your browser (all three sites are on `centerdata27.github.io`, so they share local storage), and you can try the whole loop yourself with sample data:
+
+1. **Guest asks in InTell.** Send "The TV won't turn on" on the [InTell demo](https://centerdata27.github.io/intell-guest-requests/). [Playbook](https://centerdata27.github.io/playbook-service-desk/) opens a ticket marked **via InTell**, and InTell shows that Playbook ticket number.
+2. **IT fixes it in Playbook.** Resolve the ticket with a note. InTell marks the request done, and the guest gets a message in their own language: "Good news: your request has been taken care of."
+3. **Switchboard feeds both.** Open the [Switchboard demo](https://centerdata27.github.io/switchboard-hotel-integrations/). Its merged incidents arrive as Playbook tickets (IT) or on InTell's team lanes (everything else). Running it again creates no duplicates, and each incident card shows its live status from Playbook.
+4. **Playbook hands off to other teams.** Forward a ticket to Engineering, Housekeeping or Front Office, and it appears on that team's lane in InTell. Marking it done there closes it in Playbook.
+
+| Event | Sent by | Meaning |
+|---|---|---|
+| `request.created` | InTell, Switchboard, Playbook (forwards) | A new request for a team: ref, room, summary, team, priority, language, source systems |
+| `request.accepted` | Playbook | Playbook opened ticket `T-xxxx` for that ref |
+| `request.status` | Playbook, InTell | Open, in progress or resolved, with the fix note |
+
+Every app ignores a `ref` it has already seen, so repeated deliveries are safe. In production the browser bus would be replaced by webhooks or a message queue. The Python backends already speak HTTP to each other: InTell posts IT requests to `PLAYBOOK_API_URL`, and Switchboard posts to Playbook and to InTell's `/api/requests`.
+
+A browser test (`tests/e2e_linked_apps.py` in the Switchboard repo) runs this loop end to end across all three apps: 16 checks.
+
 ## Features
 
 - **Connectors** for a PMS REST API (pagination, `429` with `Retry-After`, `5xx` retries, no retry on `401`), a work-order CSV export (duplicate rows dropped), an IT inbox (`.eml`; IMAP or Microsoft Graph in production) and device webhooks

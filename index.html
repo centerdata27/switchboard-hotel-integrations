@@ -79,6 +79,10 @@ h2{font-weight:800;font-stretch:108%;font-size:24px;line-height:1.15;margin:0 0 
 .inc .t{margin:4px 0 6px;font-size:15px}
 .inc .r2{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .route{margin-left:auto;font-size:12px;font-weight:700}
+.lnk{font-size:12px;margin-top:6px;color:var(--mute)}.lnk:empty{display:none}.lnk.live{color:var(--pms)}.lnk.done{color:var(--ok);font-weight:600}
+.linkd{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
+.linkd a{color:var(--pms)}.linkd .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-size:13px;color:var(--pms);text-decoration:underline;cursor:pointer;min-height:24px}
 .empty{color:var(--mute);font-size:14px}
 .ba{display:grid;gap:12px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;border-top:1px solid var(--rule);padding-top:12px}
@@ -149,6 +153,7 @@ footer a{color:inherit}
   <div class="card">
     <h2>Tickets sent</h2>
     <p class="sub">Highest priority first. Select one to see what each system actually sent.</p>
+    <p class="linkd"><span class="dot" aria-hidden="true"></span><span id="linkd">Linked with Playbook and InTell</span> · <a href="https://centerdata27.github.io/playbook-service-desk/">Open Playbook</a> · <a href="https://centerdata27.github.io/intell-guest-requests/">Open InTell</a> · <button class="linkbtn" id="clearLinked" type="button">Clear linked demo data</button></p>
     <div class="incs" id="incs"><div class="empty">Run a sync to fill this list.</div></div>
   </div>
 </div></section>
@@ -191,6 +196,27 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const NS = "http://www.w3.org/2000/svg";
 let scenario = "normal", running = false, timer = null, selected = null, fixedDL = false;
+// Halcyon bus: shared with Playbook and InTell (same origin, localStorage)
+const HB = {key:"halcyon_bus_v1", read(){ try { return JSON.parse(localStorage.getItem(this.key)) || []; } catch(e){ return []; } },
+  emit(type, from, data){ const ev = {id: Date.now().toString(36) + Math.random().toString(36).slice(2,7), type, from, at: Date.now(), data}; const all = this.read(); all.push(ev); try { localStorage.setItem(this.key, JSON.stringify(all.slice(-400))); } catch(e){} return ev; },
+  on(f){ window.addEventListener("storage", e => { if (e.key === this.key || e.key === null) f(); }); }};
+function shareIncident(inc){
+  HB.emit("request.created", "switchboard", {ref:inc.id, room:inc.room, location:inc.location, summary:inc.summary, department:inc.department, priority:inc.priority, category:inc.category, sources:inc.sources, language:"en"});
+}
+function linkStatus(ref){
+  let pb = null, st = null, who = null;
+  for (const ev of HB.read()) { const d = ev.data || {}; if (d.ref !== ref) continue;
+    if (ev.type === "request.accepted") pb = d.ticket;
+    if (ev.type === "request.status") { st = d.status; who = ev.from; } }
+  if (pb && st === "resolved") return {cls:"done", txt:`Resolved in Playbook ${pb}`};
+  if (pb) return {cls:"live", txt:`Playbook ${pb} · ${st === "in_progress" ? "in progress" : "open"}`};
+  if (st === "resolved") return {cls:"done", txt:"Marked done in InTell"};
+  return {cls:"", txt:""};
+}
+function refreshLinks(){
+  document.querySelectorAll(".inc .lnk").forEach(el => { const s = linkStatus(el.dataset.ref); el.textContent = s.txt; el.className = "lnk " + s.cls; });
+  const n = HB.read().length, el = $("linkd"); if (el) el.textContent = `Linked with Playbook and InTell · ${n} shared update${n === 1 ? "" : "s"}`;
+}
 const svg = $("panel");
 
 function draw(){
@@ -286,7 +312,7 @@ function play(){
       else { K.dl++; counts.tray++; $("n-tray").textContent = counts.tray; pulse("c-tray", "var(--red)"); logLine("clean", "bad", "dead letter", `${srcChip(src)} <span class="mono">${esc(s.ref)}</span> ${esc(s.detail)}`); wait = 600; }
     }
     else if (s.stage === "correlate") { logLine("merge", s.outcome === "merged" ? "warn" : "", s.outcome, `${esc(s.detail)}${s.outcome === "merged" ? " · from " + s.source.split(",").map(srcChip).join(" ") : ""}`); wait = s.outcome === "merged" ? 500 : 160; }
-    else if (s.stage === "deliver") { K.inc++; counts[src]++; $("n-" + src).textContent = counts[src]; pulse("c-" + src, "var(--ink)"); addIncident(T, s.ref); logLine("deliver", "ok", src, esc(s.detail)); wait = 380; }
+    else if (s.stage === "deliver") { K.inc++; counts[src]++; $("n-" + src).textContent = counts[src]; pulse("c-" + src, "var(--ink)"); addIncident(T, s.ref); const inc = T.incidents.find(x => x.id === s.ref); if (inc) shareIncident(inc); logLine("deliver", "ok", src, esc(s.detail) + (src === "playbook" ? " · ticket opened in Playbook" : " · sent to its InTell lane")); wait = 380; }
     renderKpis();
     timer = setTimeout(next, wait / speed());
   }
@@ -298,10 +324,12 @@ function addIncident(T, id){
   const b = document.createElement("button"); b.className = "inc"; b.dataset.id = id; b.setAttribute("aria-pressed", "false");
   b.innerHTML = `<div class="r1"><span class="p ${esc(inc.priority)}">${esc(inc.priority)}</span><span>${esc(inc.location)}</span><span>· ${esc(DEPT[inc.department] || inc.department)}</span><span class="mono">· ${esc(inc.id)}</span></div>
     <div class="t">${esc(inc.summary)}</div>
-    <div class="r2">${inc.sources.map(srcChip).join("")}<span class="route">→ ${inc.route === "playbook" ? "Playbook" : "InTell"}</span></div>`;
+    <div class="r2">${inc.sources.map(srcChip).join("")}<span class="route">→ ${inc.route === "playbook" ? "Playbook" : "InTell"}</span></div>
+    <div class="lnk" data-ref="${esc(inc.id)}"></div>`;
   b.onclick = () => select(T, id);
   if ($("incs").querySelector(".empty")) $("incs").innerHTML = "";
   $("incs").appendChild(b);
+  refreshLinks();
 }
 
 function highlightPII(json, payload){
@@ -347,7 +375,7 @@ function renderDLQ(T){
       summary:d.payload["Problem Desc"] || "Fixed record", sources:["workorders"], route:"intell", events:[]};
     T.incidents.push(inc); fixedDL = true; K.dl--; K.inc++; renderKpis();
     const n = $("n-intell"); n.textContent = +n.textContent + 1; $("n-tray").textContent = 0;
-    pulse("c-intell", "var(--ink)"); addIncident(T, "INC-FIXED"); logLine("replay", "ok", "intell", `${esc(d.ref)} fixed by a person and replayed → ${esc(location)} ${inc.priority}`);
+    pulse("c-intell", "var(--ink)"); addIncident(T, "INC-FIXED"); shareIncident(inc); logLine("replay", "ok", "intell", `${esc(d.ref)} fixed by a person and replayed → ${esc(location)} ${inc.priority}`);
     renderDLQ(T);
   };
 }
@@ -372,6 +400,9 @@ $("scNormal").addEventListener("click", () => { setScenario("normal"); play(); }
 $("scDown").addEventListener("click", () => { setScenario("down"); play(); });
 
 draw(); resetKpis();
+HB.on(refreshLinks);
+$("clearLinked").addEventListener("click", () => { try { ["halcyon_bus_v1", "pb3_tickets", "pb3_results"].forEach(k => localStorage.removeItem(k)); } catch(e){} refreshLinks(); });
+refreshLinks();
 setTimeout(play, 600);
 }
 </script>
